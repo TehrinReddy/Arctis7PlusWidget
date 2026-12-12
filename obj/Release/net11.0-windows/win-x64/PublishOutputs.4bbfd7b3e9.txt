@@ -1,0 +1,2 @@
+C:\Users\Modern\.gemini\antigravity\scratch\AksTyreProduction\Arctis7PlusWidget\bin\Release\net11.0-windows\win-x64\publish\Arctis7PlusWidget.pdb
+C:\Users\Modern\.gemini\antigravity\scratch\AksTyreProduction\Arctis7PlusWidget\bin\Release\net11.0-windows\win-x64\publish\Arctis7PlusWidget.exe

@@ -1,0 +1,430 @@
+﻿<Window x:Class="Arctis7PlusWidget.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Arctis 7+ Control Widget"
+        Width="470"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanMinimize"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#181C26"/>
+            <Setter Property="BorderBrush" Value="#262C3D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="10"/>
+        </Style>
+
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="#222836"/>
+            <Setter Property="Foreground" Value="#D6DCE8"/>
+            <Setter Property="BorderBrush" Value="#2F374A"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2D3548"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FF5500"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TabBtn" TargetType="Button" BasedOn="{StaticResource PillButton}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+
+        <Style x:Key="HeaderIconBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#8E98B0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#262C3D"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder"
+            Background="#EE10131A"
+            BorderBrush="#2C3347"
+            BorderThickness="1"
+            CornerRadius="14"
+            Padding="14"
+            Margin="6">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.55" Color="Black"/>
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Draggable Header -->
+            <Grid MouseLeftButtonDown="Header_MouseLeftButtonDown" Background="Transparent" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Vertical">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,7,0"/>
+                        <TextBlock Text="ARCTIS 7+" Foreground="#F8FAFC" FontSize="14" FontWeight="Bold"/>
+                        <Border x:Name="StatusBadge" Background="#1D3326" CornerRadius="4" Padding="6,2" Margin="8,0,0,0">
+                            <TextBlock x:Name="StatusBadgeText" Text="ONLINE" Foreground="#4ADE80" FontSize="10" FontWeight="Bold"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="PortFirmwareText"
+                               Text="USB: Port_#0001.Hub_#0001  ·  FW: --"
+                               Foreground="#7D88A1"
+                               FontSize="10.5"
+                               Margin="15,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="PinButton" Style="{StaticResource HeaderIconBtn}" Content="📌" ToolTip="Toggle Always on Top" Click="PinButton_Click"/>
+                    <Button x:Name="CompactButton" Style="{StaticResource HeaderIconBtn}" Content="▾" ToolTip="Compact / Full View" Click="CompactButton_Click"/>
+                    <Button Style="{StaticResource HeaderIconBtn}" Content="—" ToolTip="Minimize to System Tray" Click="TrayButton_Click"/>
+                    <Button Style="{StaticResource HeaderIconBtn}" Content="✕" ToolTip="Close" Click="CloseButton_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Top Telemetry Row (Always Visible) -->
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="1.25*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Battery Card -->
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}"
+                        ToolTip="Arctis 7+ firmware reports battery in 25% steps (levels 0–4)">
+                    <StackPanel>
+                        <TextBlock Text="BATTERY" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,2" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="BatteryPercentText" Text="--%" Foreground="#F8FAFC" FontSize="22" FontWeight="Bold"/>
+                            <TextBlock x:Name="BatteryStepText" Text="" Foreground="#8E98B0" FontSize="10" Margin="5,0,0,4"/>
+                        </StackPanel>
+                        <ProgressBar x:Name="BatteryBar" Height="5" Minimum="0" Maximum="100" Value="0"
+                                     Background="#252B3B" Foreground="#22C55E" BorderThickness="0" Margin="0,2,0,4"/>
+                        <TextBlock x:Name="BatteryStateText" Text="Checking..." Foreground="#94A3B8" FontSize="10"/>
+                        <TextBlock x:Name="BatteryEstText" Text="Est: --" Foreground="#64748B" FontSize="9.5"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Signal / Link Quality Card -->
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}"
+                        ToolTip="2.4 GHz wireless link state + USB HID round-trip latency &amp; jitter">
+                    <StackPanel>
+                        <TextBlock Text="SIGNAL LINK" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LinkQualityText" Text="--%" Foreground="#F8FAFC" FontSize="18" FontWeight="Bold"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="8,0,0,3">
+                                <Rectangle x:Name="SigBar1" Width="3" Height="5" Fill="#38BDF8" Margin="1,0" RadiusX="1" RadiusY="1"/>
+                                <Rectangle x:Name="SigBar2" Width="3" Height="8" Fill="#38BDF8" Margin="1,0" RadiusX="1" RadiusY="1"/>
+                                <Rectangle x:Name="SigBar3" Width="3" Height="11" Fill="#38BDF8" Margin="1,0" RadiusX="1" RadiusY="1"/>
+                                <Rectangle x:Name="SigBar4" Width="3" Height="14" Fill="#38BDF8" Margin="1,0" RadiusX="1" RadiusY="1"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="RttText" Text="RTT: -- ms" Foreground="#38BDF8" FontSize="10" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="JitterText" Text="Jitter: -- ms" Foreground="#94A3B8" FontSize="9.5"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Throughput Card -->
+                <Border Grid.Column="4" Style="{StaticResource CardStyle}"
+                        ToolTip="Live WASAPI audio stream bitrate + cumulative data &amp; USB HID rate">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Text="THROUGHPUT" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold"/>
+                            <TextBlock x:Name="FormatText" Text="48kHz·24b" Foreground="#64748B" FontSize="9" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <TextBlock x:Name="ThroughputText" Text="0 kbps" Foreground="#38BDF8" FontSize="17" FontWeight="Bold" Margin="0,2,0,2"/>
+                        <Canvas x:Name="SparklineCanvas" Height="22" ClipToBounds="True" Margin="0,1,0,2">
+                            <Polyline x:Name="Sparkline" Stroke="#38BDF8" StrokeThickness="1.5"/>
+                        </Canvas>
+                        <TextBlock x:Name="HidRateText" Text="HID: 0 B/s · 0.0 MB" Foreground="#94A3B8" FontSize="9.5"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Collapsible Tabbed Body -->
+            <StackPanel x:Name="ExpandedBody">
+                <!-- Tab Strip -->
+                <UniformGrid Columns="4" Margin="0,0,0,10">
+                    <Button x:Name="TabTelemetryBtn" Style="{StaticResource TabBtn}" Content="Telemetry" Margin="0,0,4,0" Click="TabBtn_Click" Tag="0"/>
+                    <Button x:Name="TabMixerBtn" Style="{StaticResource TabBtn}" Content="Mixer &amp; Apps" Margin="0,0,4,0" Click="TabBtn_Click" Tag="1"/>
+                    <Button x:Name="TabEqBtn" Style="{StaticResource TabBtn}" Content="Equalizer" Margin="0,0,4,0" Click="TabBtn_Click" Tag="2"/>
+                    <Button x:Name="TabRawBtn" Style="{StaticResource TabBtn}" Content="Raw HID" Click="TabBtn_Click" Tag="3"/>
+                </UniformGrid>
+
+                <!-- TAB 0: TELEMETRY -->
+                <StackPanel x:Name="PanelTelemetry">
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock Text="STEREO SIGNAL METERS" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock x:Name="EndpointNameText" Text="Headphones (Arctis 7+)" Foreground="#64748B" FontSize="9.5" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="58"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="L" Foreground="#94A3B8" FontSize="10.5" FontWeight="Bold"/>
+                                <ProgressBar x:Name="LeftPeakBar" Grid.Column="1" Height="6" Minimum="0" Maximum="100" Value="0"
+                                             Background="#232938" Foreground="#38BDF8" BorderThickness="0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LeftDbText" Grid.Column="2" Text="-96 dB" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="58"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="R" Foreground="#94A3B8" FontSize="10.5" FontWeight="Bold"/>
+                                <ProgressBar x:Name="RightPeakBar" Grid.Column="1" Height="6" Minimum="0" Maximum="100" Value="0"
+                                             Background="#232938" Foreground="#38BDF8" BorderThickness="0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="RightDbText" Grid.Column="2" Text="-96 dB" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="58"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="MIC" Foreground="#94A3B8" FontSize="10" FontWeight="Bold"/>
+                                <ProgressBar x:Name="MicPeakBar2" Grid.Column="1" Height="6" Minimum="0" Maximum="100" Value="0"
+                                             Background="#232938" Foreground="#A855F7" BorderThickness="0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="MicDbText" Grid.Column="2" Text="-96 dB" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="USB / HID LINK STATS" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="RttRangeText" Text="Min/Avg/Max: -- / -- / -- ms" Foreground="#CBD5E1" FontSize="10.5" Margin="0,0,0,2"/>
+                                <TextBlock x:Name="PacketsText" Text="Pkts Tx/Rx/Drop: 0 / 0 / 0" Foreground="#94A3B8" FontSize="10.5" Margin="0,0,0,2"/>
+                                <TextBlock x:Name="HidBpsDetailText" Text="HID Bandwidth: 0 B/s" Foreground="#94A3B8" FontSize="10.5"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="AUDIO STREAM STATS" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="AudioFormatDetailText" Text="Format: 48000 Hz · 24-bit · 2ch" Foreground="#CBD5E1" FontSize="10.5" Margin="0,0,0,2"/>
+                                <TextBlock x:Name="PeakBitrateText" Text="Peak Rate: 0 kbps" Foreground="#94A3B8" FontSize="10.5" Margin="0,0,0,2"/>
+                                <TextBlock x:Name="TotalStreamedText" Text="Session Data: 0.00 MB" Foreground="#94A3B8" FontSize="10.5"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- TAB 1: MIXER & APPS -->
+                <StackPanel x:Name="PanelMixer" Visibility="Collapsed">
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="72"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Output" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                                <Slider x:Name="OutputVolSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="100"
+                                        VerticalAlignment="Center" Margin="4,0" ValueChanged="OutputVolSlider_ValueChanged"/>
+                                <TextBlock x:Name="OutputVolText" Grid.Column="2" Text="100% (0dB)" Foreground="#94A3B8" FontSize="10"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                <Button x:Name="MuteOutBtn" Grid.Column="3" Style="{StaticResource PillButton}" Content="🔊"
+                                        Margin="6,0,0,0" Padding="6,2" Click="MuteOutBtn_Click"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="72"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Mic" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                                <Slider x:Name="MicVolSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="100"
+                                        VerticalAlignment="Center" Margin="4,0" ValueChanged="MicVolSlider_ValueChanged"/>
+                                <TextBlock x:Name="MicVolText" Grid.Column="2" Text="100% (0dB)" Foreground="#94A3B8" FontSize="10"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                <Button x:Name="MuteMicBtn" Grid.Column="3" Style="{StaticResource PillButton}" Content="🎙"
+                                        Margin="6,0,0,0" Padding="6,2" Click="MuteMicBtn_Click"/>
+                            </Grid>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="82"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ChatMix" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                                <ProgressBar x:Name="ChatMixBar" Grid.Column="1" Height="6" Minimum="0" Maximum="100" Value="50"
+                                             Background="#232938" Foreground="#FF5500" BorderThickness="0" Margin="4,0"/>
+                                <TextBlock x:Name="ChatMixText" Grid.Column="2" Text="G 100 · C 100" Foreground="#94A3B8"
+                                           FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Hardware Controls -->
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="8"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="86"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Sidetone" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                            <UniformGrid Grid.Row="0" Grid.Column="1" Columns="4" Margin="4,0,0,0">
+                                <Button x:Name="SideOffBtn" Style="{StaticResource PillButton}" Content="Off" Margin="0,0,3,0" Click="SidetoneBtn_Click" Tag="0"/>
+                                <Button x:Name="SideLowBtn" Style="{StaticResource PillButton}" Content="Low" Margin="0,0,3,0" Click="SidetoneBtn_Click" Tag="1"/>
+                                <Button x:Name="SideMedBtn" Style="{StaticResource PillButton}" Content="Med" Margin="0,0,3,0" Click="SidetoneBtn_Click" Tag="2"/>
+                                <Button x:Name="SideHighBtn" Style="{StaticResource PillButton}" Content="High" Click="SidetoneBtn_Click" Tag="3"/>
+                            </UniformGrid>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Auto-Shutoff" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                            <Grid Grid.Row="2" Grid.Column="1" Margin="4,0,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Slider x:Name="InactiveSlider" Minimum="0" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True"
+                                        Value="30" VerticalAlignment="Center" ValueChanged="InactiveSlider_ValueChanged"/>
+                                <TextBlock x:Name="InactiveText" Grid.Column="1" Text="30 min" Foreground="#94A3B8" FontSize="10.5"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="4,0"/>
+                                <Button Grid.Column="2" Style="{StaticResource PillButton}" Content="Set" Padding="8,2" Click="ApplyInactive_Click"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <!-- Per-App Audio Sessions -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="ACTIVE APP AUDIO SESSIONS" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,6"/>
+                            <StackPanel x:Name="AppSessionsPanel"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- TAB 2: EQUALIZER -->
+                <StackPanel x:Name="PanelEq" Visibility="Collapsed">
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="10-BAND HARDWARE EQUALIZER" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource PillButton}" Content="Save Custom" Padding="7,2" Margin="0,0,4,0" Click="SaveCustomEq_Click"/>
+                                    <Button Style="{StaticResource PillButton}" Content="Load Custom" Padding="7,2" Margin="0,0,4,0" Click="LoadCustomEq_Click"/>
+                                    <Button Style="{StaticResource PillButton}" Content="Sync" Padding="7,2" Margin="0,0,4,0" Click="SyncEq_Click"/>
+                                    <Button Style="{StaticResource PillButton}" Content="Apply" Background="#FF5500" BorderBrush="#FF6E26"
+                                            Foreground="White" Padding="9,2" Click="ApplyEq_Click"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <UniformGrid Columns="4" Margin="0,0,0,10">
+                                <Button Style="{StaticResource PillButton}" Content="Flat" Margin="0,0,4,0" Click="PresetBtn_Click" Tag="Flat"/>
+                                <Button Style="{StaticResource PillButton}" Content="Bass Boost" Margin="0,0,4,0" Click="PresetBtn_Click" Tag="Bass Boost"/>
+                                <Button Style="{StaticResource PillButton}" Content="Smiley" Margin="0,0,4,0" Click="PresetBtn_Click" Tag="Smiley"/>
+                                <Button Style="{StaticResource PillButton}" Content="Focus" Click="PresetBtn_Click" Tag="Focus"/>
+                            </UniformGrid>
+
+                            <Grid x:Name="EqBandsGrid" Height="138"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- TAB 3: RAW HID & WIDGET SETTINGS -->
+                <StackPanel x:Name="PanelRaw" Visibility="Collapsed">
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="RAW USB HID PACKETS (LIVE)" Foreground="#7D88A1" FontSize="9.5" FontWeight="Bold" Margin="0,0,0,6"/>
+                            <TextBlock Text="0xB0 Status Report (first 20 bytes):" Foreground="#94A3B8" FontSize="10"/>
+                            <TextBlock x:Name="RawB0Text" Text="--" Foreground="#38BDF8" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                            <TextBlock Text="0x20 Audio Settings Report (first 20 bytes):" Foreground="#94A3B8" FontSize="10"/>
+                            <TextBlock x:Name="Raw20Text" Text="--" Foreground="#A855F7" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                            <TextBlock Text="HID Interface Path:" Foreground="#94A3B8" FontSize="10"/>
+                            <TextBlock x:Name="HidPathText" Text="--" Foreground="#64748B" FontFamily="Consolas" FontSize="9.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="42"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Widget Opacity" Foreground="#CBD5E1" FontSize="11" VerticalAlignment="Center"/>
+                            <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0.4" Maximum="1.0" Value="0.95"
+                                    VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
+                            <TextBlock x:Name="OpacityText" Grid.Column="2" Text="95%" Foreground="#94A3B8" FontSize="10.5"
+                                       VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
