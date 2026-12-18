@@ -42,7 +42,7 @@ public sealed record AudioTelemetry(
 /// <summary>
 /// Zero-dependency Windows CoreAudio COM service for live Arctis 7+ stereo signal, throughput, and per-app mixer.
 /// </summary>
-public sealed class AudioTelemetryService
+public sealed class AudioTelemetryService : IDisposable
 {
     private static readonly Guid CLSID_MMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     private static readonly Guid IID_IAudioMeterInformation = new("C02216F6-8C67-4B5B-9D00-D008E73E0064");
@@ -56,8 +56,48 @@ public sealed class AudioTelemetryService
         new Guid("F19F064D-082C-4E27-BC73-6882A1BB8E4C"), 0);
 
     private DateTime _lastSampleUtc = DateTime.UtcNow;
+    private DateTime _nextEndpointRefreshUtc = DateTime.MinValue;
+    private IMMDevice? _cachedOutputDevice;
+    private IMMDevice? _cachedMicDevice;
+    private string _cachedOutputName = "Arctis 7+";
     private double _totalStreamedBytes;
     private double _peakAudioKbps;
+
+    private void EnsureEndpoints()
+    {
+        var now = DateTime.UtcNow;
+        if (now < _nextEndpointRefreshUtc) return;
+
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
+                Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator)!)!;
+            try
+            {
+                var newOutput = FindEndpoint(enumerator, EDataFlow.eRender, out string outputName);
+                var newMic = FindEndpoint(enumerator, EDataFlow.eCapture, out _);
+
+                if (_cachedOutputDevice is not null) Marshal.ReleaseComObject(_cachedOutputDevice);
+                if (_cachedMicDevice is not null) Marshal.ReleaseComObject(_cachedMicDevice);
+
+                _cachedOutputDevice = newOutput;
+                _cachedMicDevice = newMic;
+                _cachedOutputName = outputName;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(enumerator);
+            }
+        }
+        catch
+        {
+            // Preserve the last known devices until the next refresh attempt.
+        }
+        finally
+        {
+            _nextEndpointRefreshUtc = now.AddSeconds(2);
+        }
+    }
 
     public AudioTelemetry Sample(bool includeSessions = true)
     {
@@ -67,93 +107,85 @@ public sealed class AudioTelemetryService
 
         try
         {
-            var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
-                Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator)!)!;
+            EnsureEndpoints();
+            var outDev = _cachedOutputDevice;
+            var micDev = _cachedMicDevice;
+            string outName = _cachedOutputName;
 
-            try
+            float outPeak = 0, outL = 0, outR = 0;
+            int sampleRate = 48000, bits = 24, channels = 2;
+            int outVol = 100;
+            float outVolDb = 0f;
+            bool outMuted = false;
+            List<AppAudioSession> sessions = [];
+
+            if (outDev is not null)
             {
-                var outDev = FindEndpoint(enumerator, EDataFlow.eRender, out string outName);
-                var micDev = FindEndpoint(enumerator, EDataFlow.eCapture, out _);
-
-                float outPeak = 0, outL = 0, outR = 0;
-                int sampleRate = 48000, bits = 24, channels = 2;
-                int outVol = 100;
-                float outVolDb = 0f;
-                bool outMuted = false;
-                List<AppAudioSession> sessions = [];
-
-                if (outDev is not null)
+                try
                 {
-                    try
+                    GetStereoPeaks(outDev, out outPeak, out outL, out outR);
+                    GetVolume(outDev, out outVol, out outVolDb, out outMuted);
+                    GetFormat(outDev, out sampleRate, out bits, out channels);
+                    if (includeSessions)
                     {
-                        GetStereoPeaks(outDev, out outPeak, out outL, out outR);
-                        GetVolume(outDev, out outVol, out outVolDb, out outMuted);
-                        GetFormat(outDev, out sampleRate, out bits, out channels);
-                        if (includeSessions)
-                        {
-                            sessions = GetAudioSessions(outDev);
-                        }
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(outDev);
+                        sessions = GetAudioSessions(outDev);
                     }
                 }
-
-                float micPeak = 0;
-                int micVol = 100;
-                float micVolDb = 0f;
-                bool micMuted = false;
-                if (micDev is not null)
+                catch
                 {
-                    try
-                    {
-                        GetStereoPeaks(micDev, out micPeak, out _, out _);
-                        GetVolume(micDev, out micVol, out micVolDb, out micMuted);
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(micDev);
-                    }
+                    // The endpoint may disappear between refreshes; the next refresh will recover it.
                 }
-
-                double maxKbps = sampleRate * bits * channels / 1000.0;
-                double activeOutKbps = outPeak > 0.0002f ? maxKbps : 0.0;
-                double activeMicKbps = micPeak > 0.0005f ? (48000 * 16 * 1 / 1000.0) : 0.0;
-                double activeTotalKbps = activeOutKbps + activeMicKbps;
-
-                if (activeTotalKbps > _peakAudioKbps) _peakAudioKbps = activeTotalKbps;
-                _totalStreamedBytes += (activeTotalKbps * 1000.0 / 8.0) * dtSec;
-
-                return new AudioTelemetry(
-                    OutputFound: outDev is not null,
-                    MicFound: micDev is not null,
-                    OutputEndpointName: outName,
-                    OutputPeak: Math.Clamp(outPeak, 0f, 1f),
-                    OutputLeftPeak: Math.Clamp(outL, 0f, 1f),
-                    OutputRightPeak: Math.Clamp(outR, 0f, 1f),
-                    OutputDbFs: ToDbFs(outPeak),
-                    MicPeak: Math.Clamp(micPeak, 0f, 1f),
-                    MicDbFs: ToDbFs(micPeak),
-                    SampleRateHz: sampleRate,
-                    BitsPerSample: bits,
-                    Channels: channels,
-                    ActiveAudioKbps: activeTotalKbps,
-                    PeakAudioKbps: _peakAudioKbps,
-                    MaxAudioKbps: maxKbps,
-                    TotalStreamedMb: _totalStreamedBytes / (1024.0 * 1024.0),
-                    OutputVolumePercent: outVol,
-                    OutputVolumeDb: outVolDb,
-                    IsOutputMuted: outMuted,
-                    MicVolumePercent: micVol,
-                    MicVolumeDb: micVolDb,
-                    IsMicMuted: micMuted,
-                    ActiveSessions: sessions);
             }
-            finally
+
+            float micPeak = 0;
+            int micVol = 100;
+            float micVolDb = 0f;
+            bool micMuted = false;
+            if (micDev is not null)
             {
-                Marshal.ReleaseComObject(enumerator);
+                try
+                {
+                    GetStereoPeaks(micDev, out micPeak, out _, out _);
+                    GetVolume(micDev, out micVol, out micVolDb, out micMuted);
+                }
+                catch
+                {
+                    // The endpoint may disappear between refreshes; the next refresh will recover it.
+                }
             }
+
+            double maxKbps = sampleRate * bits * channels / 1000.0;
+            double activeOutKbps = outPeak > 0.0002f ? maxKbps : 0.0;
+            double activeMicKbps = micPeak > 0.0005f ? (48000 * 16 * 1 / 1000.0) : 0.0;
+            double activeTotalKbps = activeOutKbps + activeMicKbps;
+
+            if (activeTotalKbps > _peakAudioKbps) _peakAudioKbps = activeTotalKbps;
+            _totalStreamedBytes += (activeTotalKbps * 1000.0 / 8.0) * dtSec;
+
+            return new AudioTelemetry(
+                OutputFound: outDev is not null,
+                MicFound: micDev is not null,
+                OutputEndpointName: outName,
+                OutputPeak: Math.Clamp(outPeak, 0f, 1f),
+                OutputLeftPeak: Math.Clamp(outL, 0f, 1f),
+                OutputRightPeak: Math.Clamp(outR, 0f, 1f),
+                OutputDbFs: ToDbFs(outPeak),
+                MicPeak: Math.Clamp(micPeak, 0f, 1f),
+                MicDbFs: ToDbFs(micPeak),
+                SampleRateHz: sampleRate,
+                BitsPerSample: bits,
+                Channels: channels,
+                ActiveAudioKbps: activeTotalKbps,
+                PeakAudioKbps: _peakAudioKbps,
+                MaxAudioKbps: maxKbps,
+                TotalStreamedMb: _totalStreamedBytes / (1024.0 * 1024.0),
+                OutputVolumePercent: outVol,
+                OutputVolumeDb: outVolDb,
+                IsOutputMuted: outMuted,
+                MicVolumePercent: micVol,
+                MicVolumeDb: micVolDb,
+                IsMicMuted: micMuted,
+                ActiveSessions: sessions);
         }
         catch
         {
@@ -249,7 +281,7 @@ public sealed class AudioTelemetryService
     private static double ToDbFs(float linear) =>
         linear > 0.000015f ? Math.Max(-96.0, 20.0 * Math.Log10(linear)) : -96.0;
 
-    private static void WithSession(uint targetPid, Action<ISimpleAudioVolume> action)
+    private void WithSession(uint targetPid, Action<ISimpleAudioVolume> action)
     {
         WithEndpoint(EDataFlow.eRender, dev =>
         {
@@ -368,22 +400,13 @@ public sealed class AudioTelemetryService
             .ToList();
     }
 
-    private static void WithEndpoint(EDataFlow flow, Action<IMMDevice> action)
+    private void WithEndpoint(EDataFlow flow, Action<IMMDevice> action)
     {
         try
         {
-            var enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
-                Type.GetTypeFromCLSID(CLSID_MMDeviceEnumerator)!)!;
-            try
-            {
-                var dev = FindEndpoint(enumerator, flow, out _);
-                if (dev is not null)
-                {
-                    try { action(dev); }
-                    finally { Marshal.ReleaseComObject(dev); }
-                }
-            }
-            finally { Marshal.ReleaseComObject(enumerator); }
+            EnsureEndpoints();
+            var dev = flow == EDataFlow.eRender ? _cachedOutputDevice : _cachedMicDevice;
+            if (dev is not null) action(dev);
         }
         catch { }
     }
@@ -531,6 +554,20 @@ public sealed class AudioTelemetryService
         var iid = IID_IAudioEndpointVolume;
         dev.Activate(ref iid, 23, nint.Zero, out var obj);
         return obj as IAudioEndpointVolume;
+    }
+
+    public void Dispose()
+    {
+        if (_cachedOutputDevice is not null)
+        {
+            Marshal.ReleaseComObject(_cachedOutputDevice);
+            _cachedOutputDevice = null;
+        }
+        if (_cachedMicDevice is not null)
+        {
+            Marshal.ReleaseComObject(_cachedMicDevice);
+            _cachedMicDevice = null;
+        }
     }
 
     private static void GetVolume(IMMDevice dev, out int percent, out float db, out bool muted)

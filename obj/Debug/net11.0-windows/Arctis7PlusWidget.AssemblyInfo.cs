@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Arctis7PlusWidget")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+45732f6f59cd648ecadb1bc6aeef50ad34fefeb0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d33fca9831acffef47a661b463c7390498a9f957")]
 [assembly: System.Reflection.AssemblyProductAttribute("Arctis7PlusWidget")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Arctis 7+ Control Widget")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

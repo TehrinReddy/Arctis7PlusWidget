@@ -210,7 +210,7 @@ public sealed class ArctisHidService : IDisposable
             }
 
             double rel = _packetsSent > 0 ? (_packetsReceived * 100.0 / _packetsSent) : 100.0;
-            string rawHex = string.Join(" ", resp.Take(20).Select(b => b.ToString("X2")));
+            string rawHex = ToHexString(resp, 20);
 
             return new ArctisStatus(
                 DongleConnected: true,
@@ -264,7 +264,7 @@ public sealed class ArctisHidService : IDisposable
 
                 int inactiveMin = Math.Clamp((int)resp[12], 0, 90);
                 int sidetone = Math.Clamp((int)resp[14], 0, 3);
-                string raw20 = string.Join(" ", resp.Take(20).Select(b => b.ToString("X2")));
+                string raw20 = ToHexString(resp, 20);
                 return new ArctisAudioSettings(bands, sidetone, inactiveMin, raw20);
             }
 
@@ -328,6 +328,18 @@ public sealed class ArctisHidService : IDisposable
         save[0] = 0x00;
         save[1] = 0x09;
         return WriteReportUnsafe(save);
+    }
+
+    private static string ToHexString(byte[] bytes, int count)
+    {
+        count = Math.Min(count, bytes.Length);
+        var builder = new StringBuilder(count * 3);
+        for (int i = 0; i < count; i++)
+        {
+            if (i > 0) builder.Append(' ');
+            builder.Append(bytes[i].ToString("X2"));
+        }
+        return builder.ToString();
     }
 
     private void UpdateThroughput(int bytes)

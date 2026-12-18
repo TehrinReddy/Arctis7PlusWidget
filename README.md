@@ -85,6 +85,12 @@ No package restore is normally required because the project has no external NuGe
 dotnet run --project .\Arctis7PlusWidget.csproj
 ```
 
+To start directly in Release mode:
+
+```powershell
+dotnet run --project .\Arctis7PlusWidget.csproj --configuration Release
+```
+
 The project is currently configured for:
 
 ```xml
@@ -172,6 +178,7 @@ Custom profiles are stored as JSON at:
 - Provides raw status/report data for diagnostics
 
 Status polling is performed approximately once per second. HID operations are serialized with a lock and run outside the UI thread.
+HID report formatting uses reusable allocation-reduced paths for the raw diagnostic views.
 
 ### Audio telemetry service
 
@@ -183,7 +190,8 @@ Status polling is performed approximately once per second. HID operations are se
 - Reads peak meters, format properties, volume, mute state, and audio sessions
 - Enumerates per-process audio sessions for mixer controls
 
-The sample loop runs every 100 ms. Per-app session enumeration is only refreshed when the mixer tab is active.
+The sample loop runs every 100 ms while the Telemetry or Mixer tab is visible. Equalizer and Raw HID views do not sample audio.
+CoreAudio endpoint discovery is refreshed every two seconds instead of recreated for every UI update, and per-app session enumeration is refreshed every 500 ms only while the Mixer tab is active.
 
 ### Main window
 

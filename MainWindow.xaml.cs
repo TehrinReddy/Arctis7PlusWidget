@@ -10,7 +10,6 @@ using Arctis7PlusWidget.Services;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
-using ColorConverter = System.Windows.Media.ColorConverter;
 using Forms = System.Windows.Forms;
 using Orientation = System.Windows.Controls.Orientation;
 using Point = System.Windows.Point;
@@ -20,6 +19,21 @@ namespace Arctis7PlusWidget;
 
 public partial class MainWindow : Window
 {
+    private static readonly SolidColorBrush AccentBrush = new(Color.FromRgb(255, 85, 0));
+    private static readonly SolidColorBrush TabBrush = new(Color.FromRgb(34, 40, 54));
+    private static readonly SolidColorBrush TabTextBrush = new(Color.FromRgb(214, 220, 232));
+    private static readonly SolidColorBrush BatteryRedBrush = new(Color.FromRgb(239, 68, 68));
+    private static readonly SolidColorBrush BatteryAmberBrush = new(Color.FromRgb(245, 158, 11));
+    private static readonly SolidColorBrush BatteryGreenBrush = new(Color.FromRgb(34, 197, 94));
+    private static readonly SolidColorBrush SignalActiveBrush = new(Color.FromRgb(56, 189, 248));
+    private static readonly SolidColorBrush SignalDimBrush = new(Color.FromRgb(42, 49, 66));
+    private static readonly SolidColorBrush BadgeRedBrush = new(Color.FromRgb(239, 68, 68));
+    private static readonly SolidColorBrush BadgeRedBackgroundBrush = new(Color.FromRgb(59, 24, 24));
+    private static readonly SolidColorBrush BadgeAmberBrush = new(Color.FromRgb(245, 158, 11));
+    private static readonly SolidColorBrush BadgeAmberBackgroundBrush = new(Color.FromRgb(59, 45, 20));
+    private static readonly SolidColorBrush BadgeGreenBrush = new(Color.FromRgb(74, 222, 128));
+    private static readonly SolidColorBrush BadgeGreenBackgroundBrush = new(Color.FromRgb(29, 51, 38));
+
     private readonly ArctisHidService _hid = new();
     private readonly AudioTelemetryService _audio = new();
     private readonly DispatcherTimer _timer;
@@ -60,6 +74,7 @@ public partial class MainWindow : Window
             _timer.Stop();
             _trayIcon?.Dispose();
             _hid.Dispose();
+            _audio.Dispose();
         };
     }
 
@@ -152,8 +167,11 @@ public partial class MainWindow : Window
 
     private async void Timer_Tick(object? sender, EventArgs e)
     {
-        bool pollSessions = (_activeTab == 1) && (_tickCount % 5 == 0);
-        UpdateAudioTelemetry(pollSessions);
+        if (_activeTab == 0 || _activeTab == 1)
+        {
+            bool pollSessions = _activeTab == 1 && _tickCount % 5 == 0;
+            UpdateAudioTelemetry(pollSessions);
+        }
 
         _tickCount++;
         if (_tickCount % 10 == 0 && !_hidPollInFlight)
@@ -388,9 +406,9 @@ public partial class MainWindow : Window
             BatteryBar.Value = s.BatteryPercent;
             BatteryBar.Foreground = s.BatteryPercent switch
             {
-                <= 25 => new SolidColorBrush(Color.FromRgb(239, 68, 68)),
-                <= 50 => new SolidColorBrush(Color.FromRgb(245, 158, 11)),
-                _ => new SolidColorBrush(Color.FromRgb(34, 197, 94))
+                <= 25 => BatteryRedBrush,
+                <= 50 => BatteryAmberBrush,
+                _ => BatteryGreenBrush
             };
             BatteryStateText.Text = s.IsCharging ? "⚡ Charging" : "On Battery";
             BatteryEstText.Text = s.IsCharging ? "Charging via USB" : $"Est: ~{s.EstimatedHoursRemaining:0.#}h left";
@@ -416,21 +434,29 @@ public partial class MainWindow : Window
     private void SetBadge(string text, string fgHex, string bgHex)
     {
         StatusBadgeText.Text = text;
-        var fg = (Color)ColorConverter.ConvertFromString(fgHex);
-        var bg = (Color)ColorConverter.ConvertFromString(bgHex);
-        StatusBadgeText.Foreground = new SolidColorBrush(fg);
-        StatusDot.Fill = new SolidColorBrush(fg);
-        StatusBadge.Background = new SolidColorBrush(bg);
+        SolidColorBrush foreground = fgHex switch
+        {
+            "#EF4444" => BadgeRedBrush,
+            "#F59E0B" => BadgeAmberBrush,
+            _ => BadgeGreenBrush
+        };
+        SolidColorBrush background = bgHex switch
+        {
+            "#3B1818" => BadgeRedBackgroundBrush,
+            "#3B2D14" => BadgeAmberBackgroundBrush,
+            _ => BadgeGreenBackgroundBrush
+        };
+        StatusBadgeText.Foreground = foreground;
+        StatusDot.Fill = foreground;
+        StatusBadge.Background = background;
     }
 
     private void UpdateSignalBars(int activeBars)
     {
-        var active = new SolidColorBrush(Color.FromRgb(56, 189, 248));
-        var dim = new SolidColorBrush(Color.FromRgb(42, 49, 66));
-        SigBar1.Fill = activeBars >= 1 ? active : dim;
-        SigBar2.Fill = activeBars >= 2 ? active : dim;
-        SigBar3.Fill = activeBars >= 3 ? active : dim;
-        SigBar4.Fill = activeBars >= 4 ? active : dim;
+        SigBar1.Fill = activeBars >= 1 ? SignalActiveBrush : SignalDimBrush;
+        SigBar2.Fill = activeBars >= 2 ? SignalActiveBrush : SignalDimBrush;
+        SigBar3.Fill = activeBars >= 3 ? SignalActiveBrush : SignalDimBrush;
+        SigBar4.Fill = activeBars >= 4 ? SignalActiveBrush : SignalDimBrush;
     }
 
     private async Task SyncSettingsFromHeadsetAsync()
@@ -468,11 +494,11 @@ public partial class MainWindow : Window
         for (int i = 0; i < tabs.Length; i++)
         {
             tabs[i].Background = i == tabIndex
-                ? new SolidColorBrush(Color.FromRgb(255, 85, 0))
-                : new SolidColorBrush(Color.FromRgb(34, 40, 54));
+                ? AccentBrush
+                : TabBrush;
             tabs[i].Foreground = i == tabIndex
                 ? Brushes.White
-                : new SolidColorBrush(Color.FromRgb(214, 220, 232));
+                : TabTextBrush;
         }
 
         if (tabIndex == 1)
@@ -495,11 +521,11 @@ public partial class MainWindow : Window
         for (int i = 0; i < btns.Length; i++)
         {
             btns[i].Background = i == level
-                ? new SolidColorBrush(Color.FromRgb(255, 85, 0))
-                : new SolidColorBrush(Color.FromRgb(34, 40, 54));
+                ? AccentBrush
+                : TabBrush;
             btns[i].Foreground = i == level
                 ? Brushes.White
-                : new SolidColorBrush(Color.FromRgb(214, 220, 232));
+                : TabTextBrush;
         }
     }
 
@@ -512,7 +538,7 @@ public partial class MainWindow : Window
     {
         Topmost = !Topmost;
         PinButton.Foreground = Topmost
-            ? new SolidColorBrush(Color.FromRgb(255, 85, 0))
+            ? AccentBrush
             : new SolidColorBrush(Color.FromRgb(142, 152, 176));
     }
 
@@ -597,7 +623,11 @@ public partial class MainWindow : Window
             double[] bands = _eqSliders.Select(s => s.Value).ToArray();
             File.WriteAllText(CustomEqPath, JsonSerializer.Serialize(bands));
         }
-        catch { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            System.Windows.MessageBox.Show(this, $"Could not save the custom EQ profile:\n{ex.Message}",
+                "Save failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void LoadCustomEq_Click(object sender, RoutedEventArgs e)
@@ -611,7 +641,11 @@ public partial class MainWindow : Window
                 for (int i = 0; i < 10; i++) _eqSliders[i].Value = bands[i];
             }
         }
-        catch { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            System.Windows.MessageBox.Show(this, $"Could not load the custom EQ profile:\n{ex.Message}",
+                "Load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private async void SyncEq_Click(object sender, RoutedEventArgs e)
